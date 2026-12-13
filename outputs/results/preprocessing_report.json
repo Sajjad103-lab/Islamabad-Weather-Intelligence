@@ -1,0 +1,29 @@
+{
+  "raw_rows": 1801,
+  "invalid_dates_dropped": 0,
+  "duplicate_dates_dropped": 0,
+  "out_of_range_humidity": 0,
+  "out_of_range_pressure": 0,
+  "state_classification": {
+    "total_days": 1801,
+    "classified_days": 1801,
+    "excluded_days": 0,
+    "excluded_code_counts": {}
+  },
+  "missing_calendar_days": 0,
+  "missing_values": {
+    "date": 0,
+    "weather_code": 0,
+    "temp_mean": 0,
+    "temp_max": 0,
+    "temp_min": 0,
+    "precipitation": 0,
+    "wind_speed_max": 0,
+    "humidity_mean": 0,
+    "pressure_mean": 0,
+    "humidity_hours": 0,
+    "pressure_hours": 0,
+    "weather_state": 0
+  },
+  "clean_rows": 1801
+}

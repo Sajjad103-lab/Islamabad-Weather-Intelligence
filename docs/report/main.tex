@@ -1,0 +1,204 @@
+% Islamabad Weather Intelligence -- IEEE conference style report (CS-344L, Group G-05)
+% Build: python -m src.pipeline all   (fills generated/ and outputs/figures/)  then  latexmk -pdf main.tex
+\documentclass[conference]{IEEEtran}
+\usepackage{amsmath,amssymb,graphicx,xcolor,cite,url}
+\usepackage[T1]{fontenc}
+
+% ---------- placeholders: real numbers come from generated/*.tex ----------
+\newcommand{\pending}[1]{\par\noindent\fbox{\parbox{0.92\columnwidth}{\color{red}\textbf{PENDING:} #1}}\par}
+\newcommand{\todo}[1]{{\color{red}[\textbf{TODO:} #1]}}
+\newcommand{\resultsinput}[1]{\IfFileExists{generated/#1.tex}{\input{generated/#1.tex}}{\pending{run \texttt{python -m src.pipeline all} to create \texttt{\detokenize{#1}}}}}
+\newcommand{\safefig}[4]{\IfFileExists{#1}{\begin{figure}[t]\centering\includegraphics[width=#2]{#1}\caption{#3}\label{#4}\end{figure}}{\pending{figure \detokenize{#1} not generated yet}}}
+\IfFileExists{generated/macros.tex}{\input{generated/macros.tex}}{%
+  \newcommand{\NDays}{\todo{n}}\newcommand{\FirstDate}{\todo{date}}\newcommand{\LastDate}{\todo{date}}
+  \newcommand{\TrainPeriod}{\todo{period}}\newcommand{\TestPeriod}{\todo{period}}
+  \newcommand{\NTrain}{\todo{n}}\newcommand{\NTest}{\todo{n}}\newcommand{\HumThr}{\todo{t}}\newcommand{\PresThr}{\todo{t}}
+  \newcommand{\NSunny}{\todo{n}}\newcommand{\NCloudy}{\todo{n}}\newcommand{\NRainy}{\todo{n}}
+  \newcommand{\NExcluded}{\todo{n}}\newcommand{\NMissingDays}{\todo{n}}\newcommand{\DataProvider}{\todo{source}}\newcommand{\RetrievedOn}{\todo{date}}}
+\providecommand{\NExcluded}{\todo{n}}\providecommand{\NMissingDays}{\todo{n}}
+\newcommand{\FIG}{../../outputs/figures/}
+\newcommand{\DIA}{../diagrams/}
+
+\begin{document}
+\title{Islamabad Weather Intelligence: Weather Prediction Using Markov Chains and Hidden Markov Models}
+\author{\IEEEauthorblockN{\todo{Member 1}, \todo{Member 2}, \todo{Member 3}, \todo{Member 4}}
+\IEEEauthorblockA{Group G-05, BSCS-V, Fall 2026 -- CS-344L Artificial Intelligence Lab\\
+Department of Computer Science, Air University, Islamabad, Pakistan\\
+\todo{emails}}}
+\maketitle
+
+\begin{abstract}
+We model the daily weather of Islamabad, Pakistan, as a three-state process (Sunny, Cloudy, Rainy) using historical
+data from the Open-Meteo Historical Weather API. A first-order Markov chain estimated from state transition counts provides next-day
+and $N$-day forecasts and a steady-state distribution. A Hidden Markov Model (HMM) treats the weather state as hidden and
+infers it from discretised relative humidity and surface pressure; its Forward and Viterbi algorithms are implemented from scratch.
+Models are compared with a same-as-today baseline using a chronological train/test split, and separate Monsoon and Winter transition
+matrices are analysed. All results reported here are produced by the accompanying code; see Section~\ref{sec:results}.
+Predictions are probabilistic estimates for education, not official forecasts.
+\end{abstract}
+\begin{IEEEkeywords}
+Markov chain, hidden Markov model, Forward algorithm, Viterbi algorithm, weather prediction, Islamabad
+\end{IEEEkeywords}
+
+\section{Introduction}
+Day-to-day weather exhibits persistence: a rainy day is more likely to be followed by another rainy day than a sunny one. Markov models capture
+this with very few parameters and have been used for rainfall occurrence for decades \cite{gabriel1962,hughes1994}. In this project
+we build a complete, reproducible pipeline for Islamabad that (i) collects real historical data, (ii) fits a Markov chain and an HMM, (iii) evaluates both
+without data leakage, and (iv) presents the results in an interactive Streamlit dashboard.
+
+\section{Problem Statement}
+Given daily weather records for Islamabad, estimate the probability that tomorrow (and the next $N$ days) will be Sunny, Cloudy or Rainy, and infer
+the hidden daily weather state from humidity and pressure observations, while quantifying how well each approach performs against a simple baseline.
+
+\section{Project Objectives}
+\begin{enumerate}
+\item Collect at least three years of daily Islamabad weather and discretise it into three states.
+\item Implement from scratch the Markov chain (counts, transition matrix, next-day and $N$-day prediction, steady state).
+\item Implement from scratch an HMM with the Forward algorithm and Viterbi decoding.
+\item Evaluate chronologically against the same-as-today baseline using accuracy, precision, recall, F1 and confusion matrices.
+\item Compare Monsoon and Winter transition behaviour and present everything in a working application.
+\end{enumerate}
+
+\section{Related Work}
+Gabriel and Neumann fitted a Markov chain to daily rainfall occurrence at Tel Aviv \cite{gabriel1962}. Hughes and Guttorp linked hidden synoptic
+states to regional rainfall using a non-homogeneous HMM \cite{hughes1994}. HMM theory and the Forward and Viterbi algorithms are tutorially covered in
+\cite{rabiner1989} and \cite{viterbi1967}; Markov chain theory in \cite{norris1997}. Our work is a small educational application of these
+ideas, not a new method. \todo{Optionally add 2--3 more sources the group has actually read.}
+
+\section{Dataset Description}
+Daily weather for Islamabad (33.6844\textdegree N, 73.0479\textdegree E, timezone Asia/Karachi) was requested from the Open-Meteo Historical Weather API \cite{openmeteo}, which serves
+reanalysis-based data (for example ERA5 \cite{hersbach2020}); it is therefore \emph{not} identical to station observations from the Pakistan Meteorological Department.
+Daily variables: WMO weather code, mean/max/min temperature, precipitation sum and maximum wind speed. Hourly relative humidity and surface pressure were
+aggregated to daily means, and the number of valid hours was stored so that missing data stays visible. Source recorded at download: \DataProvider{}; retrieved on \RetrievedOn{}. The final dataset contains \NDays{} daily
+records from \FirstDate{} to \LastDate{}.
+
+\section{Data Preprocessing}
+Invalid dates and duplicate dates are removed, records are sorted chronologically, and humidity outside 0--100\,\% or pressure outside 700--1100\,hPa is
+set to missing (never replaced by invented values). Weather codes are mapped to states by a documented policy (Table~\ref{tab:codes}).
+Codes for snow and any unknown code are \emph{excluded} (state missing): \NExcluded{} days were excluded, and \NMissingDays{} calendar days are absent from the data.
+A transition is counted only between two consecutive calendar days that both have valid states, so gaps never create false transitions.
+\begin{table}[t]\centering\caption{Weather-code classification policy (WMO codes from Open-Meteo).}\label{tab:codes}
+\begin{tabular}{ll}\hline Codes & State\\\hline
+0, 1 (clear, mainly clear) & Sunny\\ 2, 3 (partly cloudy, overcast), 45, 48 (fog) & Cloudy\\
+51--57 drizzle, 61--67 rain, 80--82 showers, 95--99 thunderstorm & Rainy\\
+71--77, 85, 86 (snow), others & Excluded\\\hline\end{tabular}\end{table}
+\safefig{\DIA data_flow.png}{\columnwidth}{Data collection and preprocessing workflow.}{fig:dataflow}
+
+\section{Mathematical Foundation}
+Let $S_t\in\{1,2,3\}$ denote the weather state on day $t$. A first-order Markov chain assumes
+$P(S_{t+1}\!=\!j\mid S_t\!=\!i,S_{t-1},\dots)=P(S_{t+1}\!=\!j\mid S_t\!=\!i)=P_{ij}$.
+The maximum-likelihood estimate from counts $N_{ij}$ is
+\begin{equation}P_{ij}=\frac{N_{ij}+\lambda}{\sum_{k}(N_{ik}+\lambda)},\end{equation}
+with smoothing $\lambda\ge 0$. A state with no outgoing transitions is handled explicitly (uniform row).
+
+\section{Markov Chain Methodology}
+Given the current distribution row vector $s_0$ (a one-hot vector for a known state), predictions are
+\begin{equation}s_1=s_0P,\qquad s_n=s_0P^{\,n}.\end{equation}
+The steady-state distribution $\pi$ satisfies $\pi P=\pi$ and $\sum_i\pi_i=1$; we compute it by repeating $\pi\leftarrow\pi P$ from the uniform
+distribution until $\lVert\pi_{new}-\pi\rVert_1<10^{-10}$ (with an iteration cap). The limit is unique and reached only for irreducible aperiodic chains;
+for a periodic chain the iteration oscillates, in which case we iterate the lazy chain $(P+I)/2$, which has the same stationary distribution but is aperiodic.
+Next-day class prediction uses $\arg\max_j P_{ij}$ for today's state $i$.
+
+\section{Hidden Markov Model Methodology}
+The hidden state is the weather state; the observation $O_t$ is one of nine symbols formed by humidity level (Low/Medium/High) and pressure level
+(Low/Normal/High). Thresholds are the terciles of the \emph{training} data (humidity: \HumThr{}\,\%; pressure: \PresThr{}\,hPa). The model has
+$\pi_i=P(S_1=i)$, $A_{ij}=P(S_t=j\mid S_{t-1}=i)$ and $B_{jk}=P(O_t=k\mid S_t=j)$, estimated by smoothed counting
+($\lambda=1$) on the training period only. The weather label is used for training and scoring, never as an observation. Missing humidity or pressure yields
+an uninformative observation (emission factor $1$).
+
+\section{Forward Algorithm}
+The Forward variable $\alpha_t(j)=P(O_1..O_t,S_t=j)$ satisfies
+\begin{equation}\alpha_1(j)=\pi_jB_{j,O_1},\quad \alpha_t(j)=B_{j,O_t}\sum_i\alpha_{t-1}(i)A_{ij}.\end{equation}
+To avoid underflow each $\alpha_t$ is divided by $c_t=\sum_j\alpha_t(j)$ and $\log P(O_{1:T})=\sum_t\log c_t$. The scaled $\alpha_t$ is the filtered posterior
+$P(S_t\mid O_{1:t})$. \emph{The likelihood measures how well the model explains the observations; it is not a weather forecast.}
+The next-day state distribution is $P(S_{T+1}\mid O_{1:T})=\hat\alpha_T A$.
+
+\section{Viterbi Algorithm}
+In log space, $\delta_1(j)=\log\pi_j+\log B_{j,O_1}$ and
+\begin{equation}\delta_t(j)=\max_i\big[\delta_{t-1}(i)+\log A_{ij}\big]+\log B_{j,O_t},\end{equation}
+with back-pointers $\psi_t(j)=\arg\max_i[\cdot]$. The best path is recovered by backtracking from $\arg\max_j\delta_T(j)$. Correctness is tested against
+exhaustive enumeration of all state paths on small examples.
+
+\section{System Architecture}
+\safefig{\DIA system_architecture.png}{\columnwidth}{System architecture.}{fig:arch}
+\safefig{\DIA hmm_architecture.png}{\columnwidth}{HMM structure: hidden states emit humidity--pressure observations.}{fig:hmm}
+The code is split into \texttt{src/} (algorithms), \texttt{dashboard/} (Streamlit, 8 pages) and \texttt{tests/} (Pytest).
+
+\section{Implementation}
+Python 3 with NumPy and Pandas \cite{harris2020,mckinney2010}; scikit-learn \cite{pedregosa2011} is used only for evaluation metrics; Matplotlib,
+Seaborn, Plotly and NetworkX for figures; Streamlit for the interface. The Markov chain, Forward and Viterbi algorithms use no external Markov or HMM package.
+
+\safefig{\FIG historical_temperature.png}{\columnwidth}{Daily temperature.}{fig:temp}
+\safefig{\FIG historical_precipitation.png}{\columnwidth}{Daily precipitation.}{fig:precip}
+\safefig{\FIG state_distribution.png}{0.7\columnwidth}{Weather-state distribution.}{fig:dist}
+\safefig{\FIG humidity_pressure.png}{\columnwidth}{Daily mean humidity and pressure in the dataset.}{fig:hp}
+\safefig{\DIA workflow.png}{\columnwidth}{Project execution workflow.}{fig:workflow}
+
+\section{Experimental Setup}
+The data is split chronologically: the first 80\,\% of days (\NTrain{} days, \TrainPeriod{}) train all models and set all thresholds; the last 20\,\%
+(\NTest{} days, \TestPeriod{}) are used only for testing. Compared systems: (i) same-as-today baseline; (ii) majority-class reference;
+(iii) Markov chain ($\arg\max_j P_{ij}$); (iv) HMM next-day forecast ($\arg\max$ of $\hat\alpha_tA$, using observations up to day $t$);
+(v) HMM state inference (Viterbi over the test segment and filtering), which labels the \emph{same} day. Tasks (iv) and (v) answer different questions and
+are never compared as if equivalent. Metrics: accuracy and macro precision, recall and F1 over classes present in the test set, with confusion matrices.
+
+\section{Results and Discussion}\label{sec:results}
+\resultsinput{comparison}
+\resultsinput{markov_probs}
+\resultsinput{markov_counts}
+\safefig{\FIG accuracy_comparison.png}{\columnwidth}{Test accuracy of each model.}{fig:acc}
+\safefig{\FIG per_class_performance.png}{\columnwidth}{Per-class precision, recall and F1.}{fig:perclass}
+\safefig{\FIG prediction_n_day.png}{0.9\columnwidth}{Seven-day Markov prediction from the last observed day (illustration of the method).}{fig:nday}
+\safefig{\FIG forward_posterior.png}{\columnwidth}{Forward algorithm: filtered posterior over hidden states on the last test days.}{fig:fwd}
+\safefig{\FIG viterbi_decoding.png}{\columnwidth}{Viterbi decoded sequence versus actual labels on the same days.}{fig:vit}
+\safefig{\FIG markov_state_diagram.png}{0.85\columnwidth}{Markov chain state diagram estimated from training data.}{fig:state}
+\safefig{\FIG confusion_markov_chain.png}{0.7\columnwidth}{Markov chain confusion matrix (test).}{fig:cmmarkov}
+\safefig{\FIG confusion_same_as_today_baseline.png}{0.7\columnwidth}{Same-as-today baseline confusion matrix (test).}{fig:cmbase}
+\safefig{\FIG confusion_hmm__next_day.png}{0.7\columnwidth}{HMM next-day forecast confusion matrix (test).}{fig:cmhmmnext}
+\safefig{\FIG confusion_hmm_state_inference__viterbi.png}{0.7\columnwidth}{HMM Viterbi state-inference confusion matrix (test).}{fig:cmvit}
+\safefig{\FIG hmm_emission.png}{\columnwidth}{Learned HMM emission matrix $B$.}{fig:emission}
+\safefig{\FIG hmm_transition.png}{0.7\columnwidth}{Learned HMM transition matrix $A$.}{fig:hmmA}
+\safefig{\FIG steady_state.png}{0.7\columnwidth}{Steady-state distribution of the Markov chain.}{fig:steady}
+\resultsinput{discussion}
+\todo{Group: add any further interpretation you can justify from the tables and figures above.}
+
+\section{Seasonal Analysis}
+Monsoon (June--September) and Winter (December--February) matrices are estimated separately, counting only transitions between consecutive days inside the same season.
+\resultsinput{season_monsoon}
+\resultsinput{season_winter}
+\resultsinput{season_summary}
+\safefig{\FIG seasonal_monsoon_matrix.png}{0.7\columnwidth}{Monsoon transition matrix.}{fig:sm}
+\safefig{\FIG seasonal_winter_matrix.png}{0.7\columnwidth}{Winter transition matrix.}{fig:sw}
+\safefig{\FIG seasonal_comparison.png}{\columnwidth}{Seasonal comparison of state distribution and persistence.}{fig:seasoncomp}
+
+\section{Ethical Considerations}
+\textbf{This system is an educational AI project. Its outputs are probabilistic estimates based on historical weather patterns and must not be treated as official
+meteorological forecasts or used as the sole basis for safety-critical decisions.} Further points: (i) reanalysis data differs from official station observations;
+(ii) a probability such as 30\,\% can be misread as a guarantee, so the interface always labels outputs as probabilistic; (iii) missing records or excluded
+weather codes may bias the estimated transitions; (iv) transition behaviour varies by season, so a single matrix can mislead; (v) in Pakistan, flood
+and heat warnings should come from the Pakistan Meteorological Department, and the same caution applies to any user worldwide.
+
+\section{Limitations}
+Only a few years of data are used, so rare transitions are poorly estimated. The first-order assumption ignores large-scale systems; three states
+discard intensity; terciles discretise humidity and pressure coarsely; and reanalysis grid data may differ from the city's actual conditions.
+
+\section{Conclusion}
+We implemented and evaluated a Markov chain and an HMM for Islamabad weather in a transparent, reproducible pipeline with a working dashboard.
+\resultsinput{conclusion}
+
+\section{Future Work}
+Higher-order chains, additional observations (temperature, wind), Baum--Welch training, longer histories, station data, and calibrated probability evaluation.
+
+\section*{Member Contributions}
+\begin{tabular}{p{0.28\columnwidth}p{0.62\columnwidth}}\hline
+\todo{Name 1} & Data collection and preprocessing\\
+\todo{Name 2} & Markov chain module and tests\\
+\todo{Name 3} & HMM, Forward, Viterbi\\
+\todo{Name 4} & Dashboard, evaluation, seasonal analysis, integration\\\hline\end{tabular}
+
+\section*{Declaration on Generative AI}
+A generative AI assistant (Claude, Anthropic) was used to help scaffold code, tests and draft documentation. The group reviewed, ran and is responsible for
+all content. \todo{Adjust this statement to the exact wording required by the university.}
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+\end{document}
