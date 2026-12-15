@@ -5,9 +5,18 @@ import plotly.graph_objects as go
 
 from src.config import STATES
 
-COLORS = {"Sunny": "#f5b335", "Cloudy": "#8da2b8", "Rainy": "#3d8bfd"}
-LAYOUT = dict(template="plotly_dark", paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
-              margin=dict(l=10, r=10, t=40, b=10))
+COLORS = {"Sunny": "#f5b335", "Cloudy": "#9baec4", "Rainy": "#4b9df5"}
+LAYOUT = dict(
+    template="plotly_dark",
+    paper_bgcolor="rgba(0,0,0,0)",
+    plot_bgcolor="rgba(0,0,0,0)",
+    font=dict(family="Inter, Segoe UI, sans-serif", color="#c7d7e8", size=12),
+    title_font=dict(size=17, color="#edf5ff"),
+    margin=dict(l=18, r=18, t=54, b=18),
+    xaxis=dict(gridcolor="rgba(143,180,217,.10)", zerolinecolor="rgba(143,180,217,.12)"),
+    yaxis=dict(gridcolor="rgba(143,180,217,.10)", zerolinecolor="rgba(143,180,217,.12)"),
+    hoverlabel=dict(bgcolor="#10243a", bordercolor="#54d9f4", font=dict(color="#edf5ff")),
+)
 
 
 def line_chart(df, column, title, y_label):
