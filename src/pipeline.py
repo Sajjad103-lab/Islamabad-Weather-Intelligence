@@ -5,7 +5,6 @@ import sys
 from src.config import PROJECT_ROOT, RESULTS_DIR
 from src.figures import generate_all
 from src.report_assets import build as build_report_assets
-from src.results_summary import build as build_summary
 from src.evaluation import evaluate_models, save_results
 from src.preprocessing import clean_weather_data, load_processed, load_raw, save_processed
 from src.seasonal_analysis import compare_seasons
@@ -43,18 +42,9 @@ def run_report_assets():
     print("Wrote LaTeX tables/macros:", ", ".join(names))
 
 
-def run_summary():
-    print("Wrote", build_summary(load_processed()))
-
-
-def run_presentation():
-    import runpy
-    runpy.run_path(str(PROJECT_ROOT / "scripts" / "build_presentation.py"), run_name="__main__")
-
-
 STAGES = {"preprocess": [run_preprocess], "evaluate": [run_evaluate], "seasonal": [run_seasonal],
-          "figures": [run_figures], "report": [run_report_assets], "summary": [run_summary], "presentation": [run_presentation],
-          "all": [run_preprocess, run_evaluate, run_seasonal, run_figures, run_report_assets, run_summary, run_presentation]}
+          "figures": [run_figures], "report": [run_report_assets],
+          "all": [run_preprocess, run_evaluate, run_seasonal, run_figures, run_report_assets]}
 
 if __name__ == "__main__":
     stage = sys.argv[1] if len(sys.argv) > 1 else "all"

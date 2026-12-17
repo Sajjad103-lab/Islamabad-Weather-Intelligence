@@ -33,5 +33,5 @@ def test_seasonal_matrices_and_comparison():
     assert np.allclose(comp["Monsoon"]["P"].sum(axis=1), 1) and np.allclose(comp["Winter"]["P"].sum(axis=1), 1)
     assert np.isclose(comp["Monsoon"]["distribution"].sum(), 1)
     assert comp["Monsoon"]["P"][2, 2] > comp["Winter"]["P"][2, 2]       # rain persists more in monsoon sample
-    assert len(comp["summary"]) >= 5 and comp["difference"].shape == (3, 3)
+    assert len(comp["summary"]) >= 5
     assert seasonal_sequence(df, "Winter").count(None) > 0

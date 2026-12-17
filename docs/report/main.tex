@@ -1,5 +1,5 @@
 % Islamabad Weather Intelligence -- IEEE conference style report (CS-344L, Group G-05)
-% Build: python -m src.pipeline all   (fills generated/ and outputs/figures/)  then  latexmk -pdf main.tex
+% Build from the project root: python -m src.pipeline all; compile from docs/report.
 \documentclass[conference]{IEEEtran}
 \usepackage{amsmath,amssymb,graphicx,xcolor,cite,url}
 \usepackage[T1]{fontenc}
@@ -17,7 +17,6 @@
   \newcommand{\NExcluded}{\todo{n}}\newcommand{\NMissingDays}{\todo{n}}\newcommand{\DataProvider}{\todo{source}}\newcommand{\RetrievedOn}{\todo{date}}}
 \providecommand{\NExcluded}{\todo{n}}\providecommand{\NMissingDays}{\todo{n}}
 \newcommand{\FIG}{../../outputs/figures/}
-\newcommand{\DIA}{../diagrams/}
 
 \begin{document}
 \title{Islamabad Weather Intelligence: Weather Prediction Using Markov Chains and Hidden Markov Models}
@@ -55,7 +54,7 @@ the hidden daily weather state from humidity and pressure observations, while qu
 \item Collect at least three years of daily Islamabad weather and discretise it into three states.
 \item Implement from scratch the Markov chain (counts, transition matrix, next-day and $N$-day prediction, steady state).
 \item Implement from scratch an HMM with the Forward algorithm and Viterbi decoding.
-\item Evaluate chronologically against the same-as-today baseline using accuracy, precision, recall, F1 and confusion matrices.
+\item Compare Markov Chain accuracy against the same-as-today baseline on a chronological test split.
 \item Compare Monsoon and Winter transition behaviour and present everything in a working application.
 \end{enumerate}
 
@@ -82,14 +81,12 @@ A transition is counted only between two consecutive calendar days that both hav
 0, 1 (clear, mainly clear) & Sunny\\ 2, 3 (partly cloudy, overcast), 45, 48 (fog) & Cloudy\\
 51--57 drizzle, 61--67 rain, 80--82 showers, 95--99 thunderstorm & Rainy\\
 71--77, 85, 86 (snow), others & Excluded\\\hline\end{tabular}\end{table}
-\safefig{\DIA data_flow.png}{\columnwidth}{Data collection and preprocessing workflow.}{fig:dataflow}
-
 \section{Mathematical Foundation}
 Let $S_t\in\{1,2,3\}$ denote the weather state on day $t$. A first-order Markov chain assumes
 $P(S_{t+1}\!=\!j\mid S_t\!=\!i,S_{t-1},\dots)=P(S_{t+1}\!=\!j\mid S_t\!=\!i)=P_{ij}$.
 The maximum-likelihood estimate from counts $N_{ij}$ is
-\begin{equation}P_{ij}=\frac{N_{ij}+\lambda}{\sum_{k}(N_{ik}+\lambda)},\end{equation}
-with smoothing $\lambda\ge 0$. A state with no outgoing transitions is handled explicitly (uniform row).
+\begin{equation}P_{ij}=\frac{N_{ij}}{\sum_{k}N_{ik}}.\end{equation}
+A state with no outgoing transitions is handled explicitly with a uniform row.
 
 \section{Markov Chain Methodology}
 Given the current distribution row vector $s_0$ (a one-hot vector for a known state), predictions are
@@ -102,8 +99,9 @@ Next-day class prediction uses $\arg\max_j P_{ij}$ for today's state $i$.
 \section{Hidden Markov Model Methodology}
 The hidden state is the weather state; the observation $O_t$ is one of nine symbols formed by humidity level (Low/Medium/High) and pressure level
 (Low/Normal/High). Thresholds are the terciles of the \emph{training} data (humidity: \HumThr{}\,\%; pressure: \PresThr{}\,hPa). The model has
-$\pi_i=P(S_1=i)$, $A_{ij}=P(S_t=j\mid S_{t-1}=i)$ and $B_{jk}=P(O_t=k\mid S_t=j)$, estimated by smoothed counting
-($\lambda=1$) on the training period only. The weather label is used for training and scoring, never as an observation. Missing humidity or pressure yields
+$\pi_i=P(S_1=i)$, $A_{ij}=P(S_t=j\mid S_{t-1}=i)$ and $B_{jk}=P(O_t=k\mid S_t=j)$, estimated by frequency counting
+on the training period only. Rows with no observed transitions stay in their current state; rows with no observed emissions use a uniform distribution.
+The weather label is used for training, never as an observation. Missing humidity or pressure yields
 an uninformative observation (emission factor $1$).
 
 \section{Forward Algorithm}
@@ -120,41 +118,31 @@ with back-pointers $\psi_t(j)=\arg\max_i[\cdot]$. The best path is recovered by 
 exhaustive enumeration of all state paths on small examples.
 
 \section{System Architecture}
-\safefig{\DIA system_architecture.png}{\columnwidth}{System architecture.}{fig:arch}
-\safefig{\DIA hmm_architecture.png}{\columnwidth}{HMM structure: hidden states emit humidity--pressure observations.}{fig:hmm}
-The code is split into \texttt{src/} (algorithms), \texttt{dashboard/} (Streamlit, 8 pages) and \texttt{tests/} (Pytest).
+The code is split into \texttt{src/} (data processing and algorithms), \texttt{dashboard/}
+(Streamlit interface), and \texttt{tests/} (focused Pytest checks).
 
 \section{Implementation}
-Python 3 with NumPy and Pandas \cite{harris2020,mckinney2010}; scikit-learn \cite{pedregosa2011} is used only for evaluation metrics; Matplotlib,
-Seaborn, Plotly and NetworkX for figures; Streamlit for the interface. The Markov chain, Forward and Viterbi algorithms use no external Markov or HMM package.
+Python 3 with NumPy and Pandas \cite{harris2020,mckinney2010}; Matplotlib, Seaborn and
+NetworkX for figures; Streamlit and Plotly for the interface. The Markov chain, Forward,
+and Viterbi algorithms use no external Markov or HMM package.
 
 \safefig{\FIG historical_temperature.png}{\columnwidth}{Daily temperature.}{fig:temp}
-\safefig{\FIG historical_precipitation.png}{\columnwidth}{Daily precipitation.}{fig:precip}
 \safefig{\FIG state_distribution.png}{0.7\columnwidth}{Weather-state distribution.}{fig:dist}
 \safefig{\FIG humidity_pressure.png}{\columnwidth}{Daily mean humidity and pressure in the dataset.}{fig:hp}
-\safefig{\DIA workflow.png}{\columnwidth}{Project execution workflow.}{fig:workflow}
 
 \section{Experimental Setup}
-The data is split chronologically: the first 80\,\% of days (\NTrain{} days, \TrainPeriod{}) train all models and set all thresholds; the last 20\,\%
-(\NTest{} days, \TestPeriod{}) are used only for testing. Compared systems: (i) same-as-today baseline; (ii) majority-class reference;
-(iii) Markov chain ($\arg\max_j P_{ij}$); (iv) HMM next-day forecast ($\arg\max$ of $\hat\alpha_tA$, using observations up to day $t$);
-(v) HMM state inference (Viterbi over the test segment and filtering), which labels the \emph{same} day. Tasks (iv) and (v) answer different questions and
-are never compared as if equivalent. Metrics: accuracy and macro precision, recall and F1 over classes present in the test set, with confusion matrices.
+The data is split chronologically: the first 80\,\% of days (\NTrain{} days, \TrainPeriod{}) train the models and set HMM observation thresholds; the last 20\,\%
+(\NTest{} days, \TestPeriod{}) are used for testing. Markov Chain and same-as-today baseline accuracy
+are calculated over the same consecutive, classified test-day pairs.
 
 \section{Results and Discussion}\label{sec:results}
 \resultsinput{comparison}
 \resultsinput{markov_probs}
-\resultsinput{markov_counts}
 \safefig{\FIG accuracy_comparison.png}{\columnwidth}{Test accuracy of each model.}{fig:acc}
-\safefig{\FIG per_class_performance.png}{\columnwidth}{Per-class precision, recall and F1.}{fig:perclass}
 \safefig{\FIG prediction_n_day.png}{0.9\columnwidth}{Seven-day Markov prediction from the last observed day (illustration of the method).}{fig:nday}
 \safefig{\FIG forward_posterior.png}{\columnwidth}{Forward algorithm: filtered posterior over hidden states on the last test days.}{fig:fwd}
 \safefig{\FIG viterbi_decoding.png}{\columnwidth}{Viterbi decoded sequence versus actual labels on the same days.}{fig:vit}
 \safefig{\FIG markov_state_diagram.png}{0.85\columnwidth}{Markov chain state diagram estimated from training data.}{fig:state}
-\safefig{\FIG confusion_markov_chain.png}{0.7\columnwidth}{Markov chain confusion matrix (test).}{fig:cmmarkov}
-\safefig{\FIG confusion_same_as_today_baseline.png}{0.7\columnwidth}{Same-as-today baseline confusion matrix (test).}{fig:cmbase}
-\safefig{\FIG confusion_hmm__next_day.png}{0.7\columnwidth}{HMM next-day forecast confusion matrix (test).}{fig:cmhmmnext}
-\safefig{\FIG confusion_hmm_state_inference__viterbi.png}{0.7\columnwidth}{HMM Viterbi state-inference confusion matrix (test).}{fig:cmvit}
 \safefig{\FIG hmm_emission.png}{\columnwidth}{Learned HMM emission matrix $B$.}{fig:emission}
 \safefig{\FIG hmm_transition.png}{0.7\columnwidth}{Learned HMM transition matrix $A$.}{fig:hmmA}
 \safefig{\FIG steady_state.png}{0.7\columnwidth}{Steady-state distribution of the Markov chain.}{fig:steady}
@@ -168,7 +156,6 @@ Monsoon (June--September) and Winter (December--February) matrices are estimated
 \resultsinput{season_summary}
 \safefig{\FIG seasonal_monsoon_matrix.png}{0.7\columnwidth}{Monsoon transition matrix.}{fig:sm}
 \safefig{\FIG seasonal_winter_matrix.png}{0.7\columnwidth}{Winter transition matrix.}{fig:sw}
-\safefig{\FIG seasonal_comparison.png}{\columnwidth}{Seasonal comparison of state distribution and persistence.}{fig:seasoncomp}
 
 \section{Ethical Considerations}
 \textbf{This system is an educational AI project. Its outputs are probabilistic estimates based on historical weather patterns and must not be treated as official

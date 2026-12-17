@@ -1,6 +1,11 @@
+[client]
+showSidebarNavigation = false
+toolbarMode = "minimal"
+
 [theme]
 base = "dark"
-backgroundColor = "#0a1628"
-secondaryBackgroundColor = "#0d2040"
-primaryColor = "#38d6f5"
-textColor = "#e8eef7"
+backgroundColor = "#03080D"
+secondaryBackgroundColor = "#071218"
+primaryColor = "#00E5FF"
+textColor = "#E6F1FF"
+font = "sans serif"

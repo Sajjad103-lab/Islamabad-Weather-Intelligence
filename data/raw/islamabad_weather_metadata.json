@@ -1,12 +1,12 @@
 {
   "source": "Open-Meteo Historical Weather API (archive-api.open-meteo.com; reanalysis-based, e.g. ERA5)",
-  "retrieved_utc": "2026-12-13 11:16:01",
+  "retrieved_utc": "2026-12-17 06:31:08",
   "latitude": 33.6844,
   "longitude": 73.0479,
   "timezone": "Asia/Karachi",
   "first_date": "2022-01-01",
-  "last_date": "2026-12-06",
-  "rows": 1801,
+  "last_date": "2026-12-10",
+  "rows": 1805,
   "missing_values": {
     "date": 0,
     "weather_code": 0,

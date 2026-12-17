@@ -26,10 +26,6 @@ STATES = ["Sunny", "Cloudy", "Rainy"]
 SEASONS = {"Monsoon": [6, 7, 8, 9], "Winter": [12, 1, 2]}
 
 TRAIN_RATIO = 0.8
-HMM_SMOOTHING = 1.0      # additive (Laplace) smoothing for HMM estimation
-MARKOV_SMOOTHING = 0.0   # raw maximum-likelihood estimate by default
-
-
 def processed_path():
     """Path of the processed dataset (re-reads WEATHER_PROCESSED_PATH on every call)."""
     return Path(os.environ.get("WEATHER_PROCESSED_PATH", PROCESSED_DATA_PATH))

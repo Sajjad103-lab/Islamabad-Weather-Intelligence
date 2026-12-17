@@ -1,13 +1,1 @@
-On the same 360 next-day test cases, the Markov chain reached 61.7\% accuracy and the same-as-today baseline 61.7\% (+0.0 percentage points); macro F1 was 0.592 versus 0.592. Among the days where exactly one of the two was correct, the Markov chain was right on 0 and the baseline on 0; an exact McNemar test gives p = 1.000, so the difference is not statistically significant at the 5\% level.
-
-The Markov chain predicts the single most likely next state, so it predicts Sunny on 68 days, Cloudy on 118 days, Rainy on 174 days.
-
-The HMM next-day forecast (posterior of today's hidden state times A) scored 48.3\% accuracy and macro F1 0.411 on the same days; against the baseline it was right alone on 49 days and wrong alone on 97 days (McNemar p = 0.000, statistically significant at the 5\% level). The majority-class reference, which always predicts Rainy, scored 48.3\%.
-
-For same-day state inference from humidity and pressure, Viterbi decoding reached 53.5\% accuracy (macro F1 0.480) and forward filtering 51.5\%, against 48.2\% for always labelling a day Rainy. This task labels the same day with that day's observations, so it is easier than forecasting tomorrow and its accuracy must not be compared directly with the next-day figures.
-
-For Markov Chain, the class with the lowest recall was Sunny (0.54, support 69).
-
-For HMM state inference (Viterbi), the class with the lowest recall was Sunny (0.23, support 69).
-
-Seasonally, the chance that a Rainy day is followed by another Rainy day was 81.3\% in the Monsoon matrix (605 transitions) and 52.7\% in the Winter matrix (420 transitions); Rainy days made up 66.7\% of Monsoon days and 26.1\% of Winter days. Entries estimated from few transitions are uncertain.
+On 360 shared next-day test cases, the Markov chain achieved 61.1\% accuracy and the same-as-today baseline achieved 61.1\% (+0.0 percentage points). These results describe this chronological test period and do not establish performance on future weather.

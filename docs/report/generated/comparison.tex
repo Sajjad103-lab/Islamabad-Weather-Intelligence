@@ -1,16 +1,12 @@
-\begin{table*}[t]
+\begin{table}[t]
 \centering
-\caption{Model comparison on the chronological test set (macro averages over classes present in the test set).}\label{tab:comparison}
-\begin{tabular}{lccccc}
+\caption{Next-day accuracy on the chronological test set.}\label{tab:comparison}
+\begin{tabular}{lcc}
 \hline
-\textbf{Model} & Accuracy & Precision & Recall & F1 & $n$ \\
+\textbf{Model} & Accuracy & $n$ \\
 \hline
-Same-as-today baseline & 0.617 & 0.593 & 0.592 & 0.592 & 360 \\
-Majority-class reference & 0.483 & 0.161 & 0.333 & 0.217 & 360 \\
-Markov Chain & 0.617 & 0.593 & 0.592 & 0.592 & 360 \\
-HMM (next-day) & 0.483 & 0.411 & 0.416 & 0.411 & 360 \\
-HMM state inference (Viterbi) & 0.535 & 0.486 & 0.481 & 0.480 & 361 \\
-HMM state inference (filtering) & 0.515 & 0.465 & 0.461 & 0.459 & 361 \\
+Same-as-today baseline & 0.611 & 360 \\
+Markov Chain & 0.611 & 360 \\
 \hline
 \end{tabular}
-\end{table*}
+\end{table}

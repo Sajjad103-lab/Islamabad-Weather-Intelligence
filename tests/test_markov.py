@@ -32,7 +32,7 @@ def test_probabilities_normalised_and_manual_values():
     validate_stochastic_matrix(P)
 
 
-def test_empty_row_policies_and_smoothing():
+def test_empty_row_policies():
     counts = count_transitions([S, S, S])          # Cloudy, Rainy have no outgoing transitions
     P, empty = counts_to_probabilities(counts)
     assert empty == [1, 2] and np.allclose(P[1], 1 / 3)
@@ -40,9 +40,6 @@ def test_empty_row_policies_and_smoothing():
     assert P2[2, 2] == 1.0
     with pytest.raises(ValueError):
         counts_to_probabilities(counts, empty_row="raise")
-    P3, empty3 = counts_to_probabilities(counts, smoothing=1.0)
-    assert empty3 == [] and np.allclose(P3.sum(axis=1), 1)
-    assert np.isclose(P3[0, 0], 3 / 5)             # (2+1)/(2+3)
 
 
 def test_next_day_and_n_day_prediction():

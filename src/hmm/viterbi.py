@@ -19,6 +19,8 @@ def viterbi(pi, A, B, observations):
     if obs.size == 0:
         raise ValueError("Observation sequence is empty")
     T, N = len(obs), len(pi)
+    if (obs >= B.shape[1]).any():
+        raise ValueError("Observation symbol is outside the emission matrix")
     log_pi, log_A, log_B = _safe_log(pi), _safe_log(A), _safe_log(B)
     delta = np.zeros((T, N))
     psi = np.zeros((T, N), dtype=int)

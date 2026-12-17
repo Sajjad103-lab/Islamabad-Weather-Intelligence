@@ -23,8 +23,8 @@ def test_discretizer_fit_uses_given_data_only():
 
 
 def test_parameter_estimation_by_hand_and_normalisation():
-    # states 0,0,1,2,2,0 with symbols 0,1,2,3,3,0 ; no smoothing -> pure frequencies
-    hmm = HiddenMarkovModel(n_symbols=9, smoothing=0.0).fit([([0, 0, 1, 2, 2, 0], [0, 1, 2, 3, 3, 0])])
+    # states 0,0,1,2,2,0 with symbols 0,1,2,3,3,0; estimate frequencies directly
+    hmm = HiddenMarkovModel(n_symbols=9).fit([([0, 0, 1, 2, 2, 0], [0, 1, 2, 3, 3, 0])])
     assert np.allclose(hmm.pi, [1, 0, 0])
     assert np.allclose(hmm.A, [[0.5, 0.5, 0], [0, 0, 1], [0.5, 0, 0.5]])
     assert np.isclose(hmm.B[0, 0], 2 / 3) and np.isclose(hmm.B[0, 1], 1 / 3)
@@ -32,25 +32,29 @@ def test_parameter_estimation_by_hand_and_normalisation():
     assert hmm.validate()
 
 
-def test_unsmoothed_model_with_empty_row_raises():
-    with pytest.raises(ValueError):
-        HiddenMarkovModel(smoothing=0.0).fit([([0, 0, 1], [0, 1, 2])])   # state 2 never seen
+def test_unobserved_rows_use_explicit_probability_fallbacks():
+    hmm = HiddenMarkovModel().fit([([0, 0, 1], [0, 1, 2])])
+    assert np.allclose(hmm.A[2], [0, 0, 1])
+    assert np.allclose(hmm.B[2], np.full(9, 1 / 9))
+    assert hmm.validate()
 
 
-def test_smoothed_model_is_normalised_and_nonzero():
-    hmm = HiddenMarkovModel(smoothing=1.0).fit([([0, 1, 2, 1], [0, 4, 8, 4])])
+def test_parameter_matrices_are_normalised_without_pseudocounts():
+    hmm = HiddenMarkovModel().fit([([0, 1, 2, 1], [0, 4, 8, 4])])
     assert np.allclose(hmm.A.sum(axis=1), 1) and np.allclose(hmm.B.sum(axis=1), 1)
-    assert np.isclose(hmm.pi.sum(), 1) and (hmm.B > 0).all()
+    assert np.isclose(hmm.pi.sum(), 1)
+    assert (hmm.B >= 0).all() and (hmm.B <= 1).all()
+    assert (hmm.A_counts == 0).any()
 
 
 def test_unlabelled_days_ignored_in_training():
-    hmm = HiddenMarkovModel(smoothing=1.0, n_symbols=9).fit([([0, -1, 1], [0, 0, 1])])
+    hmm = HiddenMarkovModel(n_symbols=9).fit([([0, -1, 1], [0, 0, 1])])
     assert hmm.A_counts.sum() == 0                      # missing label breaks both transitions
     assert hmm.B_counts.sum() == 2
 
 
 def test_predict_next_is_posterior_times_A_and_differs_from_likelihood():
-    hmm = HiddenMarkovModel(smoothing=1.0).fit([([0, 0, 1, 2, 1, 0], [0, 1, 4, 8, 4, 0])])
+    hmm = HiddenMarkovModel().fit([([0, 0, 1, 2, 1, 0], [0, 1, 4, 8, 4, 0])])
     post, nxt = hmm.predict_next([0, 1, 4])
     assert np.isclose(post.sum(), 1) and np.isclose(nxt.sum(), 1)
     assert np.allclose(nxt, post @ hmm.A)

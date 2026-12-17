@@ -1,17 +1,10 @@
 """Turn real results into LaTeX tables/macros (docs/report/generated/) used by main.tex."""
 import json
 
-import numpy as np
-import pandas as pd
-
 from src.config import RESULTS_DIR, STATES
 from src.data_collection import load_metadata
 from src.evaluation import evaluate_models
-from src.findings import findings
 from src.seasonal_analysis import compare_seasons
-
-GENERATED_DIR = None  # set lazily to docs/report/generated
-
 
 def _tex(text):
     return str(text).replace("_", r"\_").replace("%", r"\%").replace("&", r"\&")
@@ -28,12 +21,11 @@ def matrix_table(matrix, caption, label, percent=True, labels=STATES):
 
 
 def comparison_table(table):
-    rows = [f"{_tex(r.Model)} & {r.Accuracy:.3f} & {r._4:.3f} & {r._5:.3f} & {r._6:.3f} & {r.Samples} \\\\"
-            for r in table.itertuples()]
-    return ("\\begin{table*}[t]\n\\centering\n\\caption{Model comparison on the chronological test set "
-            "(macro averages over classes present in the test set).}\\label{tab:comparison}\n"
-            "\\begin{tabular}{lccccc}\n\\hline\n\\textbf{Model} & Accuracy & Precision & Recall & F1 & $n$ \\\\\n\\hline\n"
-            + "\n".join(rows) + "\n\\hline\n\\end{tabular}\n\\end{table*}\n")
+    rows = [f"{_tex(row.Model)} & {row.Accuracy:.3f} & {row.Samples} \\\\"
+            for row in table.itertuples()]
+    return ("\\begin{table}[t]\n\\centering\n\\caption{Next-day accuracy on the chronological test set.}\\label{tab:comparison}\n"
+            "\\begin{tabular}{lcc}\n\\hline\n\\textbf{Model} & Accuracy & $n$ \\\\\n\\hline\n"
+            + "\n".join(rows) + "\n\\hline\n\\end{tabular}\n\\end{table}\n")
 
 
 def build(df, directory, results=None, preprocessing_report=None):
@@ -42,7 +34,6 @@ def build(df, directory, results=None, preprocessing_report=None):
     res = results or evaluate_models(df)
     comp = compare_seasons(df)
     files = {}
-    files["markov_counts.tex"] = matrix_table(res["markov"].counts, "Transition counts (training period).", "tab:counts", percent=False)
     files["markov_probs.tex"] = matrix_table(res["markov"].P, "Transition probability matrix $P$ (training period).", "tab:probs")
     files["season_monsoon.tex"] = matrix_table(comp["Monsoon"]["P"], "Monsoon (Jun--Sep) transition probabilities.", "tab:monsoon")
     files["season_winter.tex"] = matrix_table(comp["Winter"]["P"], "Winter (Dec--Feb) transition probabilities.", "tab:winter")
@@ -72,9 +63,20 @@ def build(df, directory, results=None, preprocessing_report=None):
     meta = load_metadata() or {}
     macros += [f"\\newcommand{{\\DataProvider}}{{{_tex(meta.get('source', 'not recorded'))}}}",
                f"\\newcommand{{\\RetrievedOn}}{{{meta.get('retrieved_utc', 'not recorded')} UTC}}"]
-    text = findings(res, comp, meta)
-    files["discussion.tex"] = "\n\n".join(_tex(t) for t in text["discussion"]) + "\n"
-    files["conclusion.tex"] = " ".join(_tex(t) for t in text["conclusion"]) + "\n"
+    baseline = res["metrics"]["Same-as-today baseline"]["accuracy"]
+    markov = res["metrics"]["Markov Chain"]["accuracy"]
+    difference = (markov - baseline) * 100
+    result_text = (
+        f"On {res['metrics']['Markov Chain']['n']} shared next-day test cases, the Markov chain "
+        f"achieved {markov:.1%} accuracy and the same-as-today baseline achieved {baseline:.1%} "
+        f"({difference:+.1f} percentage points). These results describe this chronological test "
+        "period and do not establish performance on future weather."
+    )
+    files["discussion.tex"] = _tex(result_text) + "\n"
+    files["conclusion.tex"] = _tex(
+        f"The Markov chain and same-as-today baseline achieved {markov:.1%} and {baseline:.1%} "
+        "next-day accuracy, respectively. Predictions remain educational estimates, not official forecasts."
+    ) + "\n"
     files["macros.tex"] = "\n".join(macros) + "\n"
     for name, text in files.items():
         (directory / name).write_text(text, encoding="utf-8")

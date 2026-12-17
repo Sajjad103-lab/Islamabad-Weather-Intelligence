@@ -13,6 +13,8 @@ import numpy as np
 
 def emission_column(B, symbol):
     """Emission likelihood of every state for one observation (ones if missing)."""
+    if symbol >= B.shape[1]:
+        raise ValueError(f"Observation symbol {symbol} is outside the emission matrix")
     return np.ones(B.shape[0]) if symbol < 0 else B[:, int(symbol)]
 
 
@@ -29,7 +31,7 @@ def forward(pi, A, B, observations):
         unnorm = predicted * emission_column(B, obs[t])
         c = unnorm.sum()
         if c <= 0:
-            # Observation impossible under the model (only with zero smoothing).
+            # A zero-likelihood observation has no defined conditional posterior.
             log_lik = -np.inf
             alpha[t] = predicted
         else:

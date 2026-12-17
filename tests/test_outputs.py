@@ -16,8 +16,9 @@ def synthetic_df():
 def test_figures_are_created(tmp_path):
     paths = generate_all(synthetic_df(), tmp_path)
     names = {p.name for p in paths}
-    assert {"markov_state_diagram.png", "accuracy_comparison.png", "per_class_performance.png",
-            "seasonal_monsoon_matrix.png", "seasonal_winter_diagram.png"} <= names
+    assert {"markov_state_diagram.png", "accuracy_comparison.png", "hmm_emission.png",
+            "seasonal_monsoon_matrix.png", "seasonal_winter_matrix.png",
+            "forward_posterior.png", "viterbi_decoding.png"} <= names
     assert all(p.stat().st_size > 1000 for p in paths)
 
 
@@ -29,6 +30,7 @@ def test_latex_assets_use_real_numbers(tmp_path):
     assert f"{res['table'].iloc[0]['Accuracy']:.3f}" in comparison
     assert "\\NDays" in (tmp_path / "macros.tex").read_text()
     assert f"{{{len(df)}}}" in (tmp_path / "macros.tex").read_text()
+    assert not (tmp_path / "markov_counts.tex").exists()
 
 
 def test_matrix_table_formatting():

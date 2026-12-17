@@ -27,8 +27,8 @@ def count_transitions(sequence, states=STATES):
     return counts
 
 
-def counts_to_probabilities(counts, smoothing=0.0, empty_row="uniform"):
-    """P(i,j) = (N(i,j) + smoothing) / sum_j (N(i,j) + smoothing).
+def counts_to_probabilities(counts, empty_row="uniform"):
+    """Estimate P(i,j) = N(i,j) / sum_j N(i,j).
 
     A state with no outgoing transitions (row total 0) is handled explicitly:
       empty_row='uniform' -> row filled with 1/n,   'self' -> stays in same state,
@@ -36,14 +36,15 @@ def counts_to_probabilities(counts, smoothing=0.0, empty_row="uniform"):
     Returns (P, list of empty row indices).
     """
     counts = np.asarray(counts, dtype=float)
-    if smoothing < 0:
-        raise ValueError("smoothing must be >= 0")
-    smoothed = counts + smoothing
+    if counts.ndim != 2 or counts.shape[0] != counts.shape[1]:
+        raise ValueError("Transition counts must be a square matrix")
+    if (counts < 0).any():
+        raise ValueError("Transition counts must be non-negative")
     n = counts.shape[0]
-    P = np.zeros_like(smoothed)
+    P = np.zeros_like(counts)
     empty = []
     for i in range(n):
-        total = smoothed[i].sum()
+        total = counts[i].sum()
         if total == 0:
             empty.append(i)
             if empty_row == "uniform":
@@ -53,7 +54,7 @@ def counts_to_probabilities(counts, smoothing=0.0, empty_row="uniform"):
             else:
                 raise ValueError(f"State index {i} has no outgoing transitions")
         else:
-            P[i] = smoothed[i] / total
+            P[i] = counts[i] / total
     return P, empty
 
 
@@ -72,9 +73,8 @@ def validate_stochastic_matrix(P, tol=1e-9):
 class MarkovChain:
     """First-order Markov chain over the weather states."""
 
-    def __init__(self, states=STATES, smoothing=0.0, empty_row="uniform"):
+    def __init__(self, states=STATES, empty_row="uniform"):
         self.states = list(states)
-        self.smoothing = smoothing
         self.empty_row = empty_row
         self.counts = None
         self.P = None
@@ -82,7 +82,7 @@ class MarkovChain:
 
     def fit(self, sequence):
         self.counts = count_transitions(sequence, self.states)
-        self.P, empty = counts_to_probabilities(self.counts, self.smoothing, self.empty_row)
+        self.P, empty = counts_to_probabilities(self.counts, self.empty_row)
         self.empty_states = [self.states[i] for i in empty]
         validate_stochastic_matrix(self.P)
         return self

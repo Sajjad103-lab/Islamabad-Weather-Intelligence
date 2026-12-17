@@ -1,52 +1,61 @@
 import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 import pandas as pd
 import streamlit as st
 
-from dashboard.components.charts import matrix_heatmap, multi_day_chart, probability_bars, state_diagram_interactive
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+from dashboard.components.charts import matrix_heatmap, probability_bars
 from dashboard.components.data import get_full_chain, require_data
-from dashboard.components.theme import DISCLAIMER, notice, setup_page
-from dashboard.components.visualizations import plot_state_diagram
+from dashboard.components.network import transition_network
+from dashboard.components.theme import DISCLAIMER, metric_cards, setup_page
 from src.config import STATES
-from src.markov.prediction import initial_distribution, most_probable_state, predict_n_days
+from src.markov.prediction import initial_distribution, most_probable_state, predict_next_day
 from src.markov.steady_state import steady_state_distribution
 
-setup_page("Markov Chain", "🔗")
+setup_page("Markov Chain")
 df = require_data()
 chain = get_full_chain()
-st.write("**States:** Sunny (clear/mainly clear) · Cloudy (partly cloudy, overcast, fog) · "
-         "Rainy (drizzle, rain, showers, thunderstorm). Snow/unknown codes are excluded.")
-st.caption("Matrix fitted on the whole dataset for exploration; the evaluation page uses the training split only.")
+valid = df[df["weather_state"].isin(STATES)]
+if valid.empty:
+    st.warning("The historical dataset has no classified weather days.")
+    st.stop()
+latest = valid.iloc[-1]
+st.caption(f"Full historical dataset · {df['date'].min():%d %b %Y} to {df['date'].max():%d %b %Y}")
 if chain.empty_states:
-    st.warning(f"No outgoing transitions observed for {chain.empty_states}; rows set uniform.")
+    st.warning(f"States with no observed outgoing transitions use uniform probabilities: {', '.join(chain.empty_states)}.")
 
-a, b = st.columns(2)
-a.subheader("Transition counts"); a.dataframe(chain.count_dataframe())
-b.subheader("Transition probabilities"); b.dataframe(chain.probability_dataframe().style.format("{:.1%}"))
-st.plotly_chart(matrix_heatmap(chain.P, "Transition probability matrix"))
-st.plotly_chart(state_diagram_interactive(chain.P))
-with st.expander("Static diagram (as used in the report)"):
-    st.pyplot(plot_state_diagram(chain.P))
+hero, side = st.columns([3, 2])
+with side:
+    state = st.selectbox("Explore a starting state", STATES, index=STATES.index(latest["weather_state"]))
+    next_state = predict_next_day(chain.P, initial_distribution(state, STATES))
+    metric_cards([("Latest historical state", latest["weather_state"]),
+                  ("Most probable next state", most_probable_state(next_state, STATES))])
+    st.plotly_chart(probability_bars(next_state, "Next-state probabilities"))
+with hero:
+    use_3d = st.toggle("Interactive 3D view", value=True)
+    if use_3d:
+        st.plotly_chart(transition_network(chain.P, selected=state))
+        st.caption("Drag to rotate. Hover over a path for its probability. Play motion to trace transitions.")
+    else:
+        from matplotlib import pyplot as plt
+        from src.visualization import plot_state_diagram
 
-valid = df.dropna(subset=["weather_state"])
-current = valid.iloc[-1]
-st.subheader("Prediction")
-st.write(f"Current observed state: **{current['weather_state']}** ({current['date']:%d %b %Y})")
-horizon = st.slider("Prediction horizon (days)", 1, 14, 3)
-dist = predict_n_days(chain.P, initial_distribution(current["weather_state"], STATES), horizon)
-dates = [(current["date"] + pd.Timedelta(days=d + 1)).strftime("%d %b") for d in range(horizon)]
-st.plotly_chart(probability_bars(dist[0], "Next-day distribution"))
-st.dataframe(pd.DataFrame(dist, index=dates, columns=STATES).style.format("{:.1%}"))
-st.plotly_chart(multi_day_chart(dates, dist, f"{horizon}-day distribution"))
-st.write(f"Most probable state on day {horizon}: **{most_probable_state(dist[-1], STATES)}**")
+        diagram = plot_state_diagram(chain.P)
+        st.pyplot(diagram)
+        plt.close(diagram)
 
-pi, ok, iters = steady_state_distribution(chain.P)
-st.subheader("Steady-state distribution (π P = π)")
-if not ok:
-    pi, ok, iters = steady_state_distribution(chain.P, lazy=True)
-    st.info("Plain iteration did not converge (periodic chain); using the lazy chain (P+I)/2, which has the same π.")
-st.dataframe(pd.DataFrame([pi], index=["π"], columns=STATES).style.format("{:.1%}"))
-st.caption(f"Converged: {ok} after {iters} iterations.")
-notice(DISCLAIMER)
+matrix, history = st.columns(2)
+matrix.plotly_chart(matrix_heatmap(chain.P, "Transition probabilities"))
+history.plotly_chart(matrix_heatmap(chain.counts, "Historical transition counts", percent=False))
+
+steady, converged, _ = steady_state_distribution(chain.P)
+if not converged:
+    steady, converged, _ = steady_state_distribution(chain.P, lazy=True)
+st.subheader("Steady-state distribution")
+if converged:
+    st.dataframe(pd.DataFrame([steady], columns=STATES).style.format("{:.1%}"), hide_index=True)
+else:
+    st.warning("The steady-state calculation did not converge.")
+st.info(DISCLAIMER)

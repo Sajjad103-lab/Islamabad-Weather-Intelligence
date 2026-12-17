@@ -1,12 +1,12 @@
 {
-  "raw_rows": 1801,
+  "raw_rows": 1805,
   "invalid_dates_dropped": 0,
   "duplicate_dates_dropped": 0,
   "out_of_range_humidity": 0,
   "out_of_range_pressure": 0,
   "state_classification": {
-    "total_days": 1801,
-    "classified_days": 1801,
+    "total_days": 1805,
+    "classified_days": 1805,
     "excluded_days": 0,
     "excluded_code_counts": {}
   },
@@ -25,5 +25,5 @@
     "pressure_hours": 0,
     "weather_state": 0
   },
-  "clean_rows": 1801
+  "clean_rows": 1805
 }
